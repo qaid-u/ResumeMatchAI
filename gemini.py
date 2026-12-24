@@ -17,18 +17,18 @@ def _get_embedder():
     return _embedder
 
 @lru_cache(maxsize=None)
+def _generate(input_text, model_name):
+    """Cached successful calls only: an exception is not cached, so a failure can be retried."""
+    import google.generativeai as genai
+    genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
+    return genai.GenerativeModel(model_name).generate_content(input_text).text
+
+
 def get_gemini_response(input_text, model_name="models/gemini-1.5-flash-001"):
     if database.DEMO_MODE:
         return None  # no AI calls in demo mode
     try:
-        import google.generativeai as genai
-        api_key = os.getenv("GOOGLE_API_KEY")
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(model_name)
-        # Use the generation configuration when calling the generate_content method
-        response = model.generate_content(input_text)
-        # Return the response text
-        return response.text
+        return _generate(input_text, model_name)
     except Exception as e:
         print(f"Error: {e}")
         return None
@@ -177,7 +177,8 @@ def gemini_generate_comment(resume_text, job_text):
     
     # Generate response and store in cache
     response = get_gemini_response(prompt)
-    cache[prompt_key] = response
+    if response:
+        cache[prompt_key] = response
     return response
 
 # Function to generate BERT embeddings

@@ -74,7 +74,7 @@ def render_candidate_details(candidate_details):
     st.markdown("### **Candidate Details**")
 
     # Display general details
-    st.write(f"**Name:** {candidate_details.get('name', 'N/A').split('.')[0].title()}")
+    st.write(f"**Name:** {candidate_details.get('name', 'N/A').title()}")
     st.write(f"**Email Address:** {candidate_details.get('email_address', 'N/A')}")
     st.write(f"**Phone Number:** {candidate_details.get('phone_number', 'N/A')}")
     education = candidate_details.get('education', 'N/A').splitlines()
@@ -205,15 +205,16 @@ def render_candidate_actions(index, row):
     if st.button("Delete", key=f"candidate_delete_{index}", use_container_width=True):
         delete_candidate(row['_id'])
     
-    # Download button
-    st.download_button(
-        label="Download",
-        data=row['file_data'],
-        file_name=row['file_name'],
-        mime=row['file_type'],
-        key=f"candidate_download_{index}",
-        use_container_width=True
-    )
+    # Download button (sample candidates have no stored file)
+    if isinstance(row.get('file_data'), bytes):
+        st.download_button(
+            label="Download",
+            data=row['file_data'],
+            file_name=row['file_name'],
+            mime=row['file_type'],
+            key=f"candidate_download_{index}",
+            use_container_width=True
+        )
 
 
 def render_navigation_controls(candidates, candidates_per_page):

@@ -57,7 +57,7 @@ def display_jobs():
         short_description = row.get('short_description', 'No description available.') if row.get('short_description') else 'No description available.'
 
         with col2:
-            st.write(position_name.split('.')[0])  # Use the first part of the name if it contains a '.'
+            st.write(position_name)
         with col3:
             st.text_area("Job Description", short_description, height=150, key=f"desc_{index}")
         with col4:
@@ -82,8 +82,8 @@ def display_job_details():
                 education = st.text_area("Education", value=job_details['education'], height=100)
                 experience = st.text_area("Experience", value=job_details['experience'], height=100)
                 responsibilities = st.text_area("Responsibilities", value=job_details['responsibilities'], height=100)
-                technical_skills = st.text_area("Technical Skills", value=job_details['technical skills'], height=100)
-                soft_skills = st.text_area("Soft Skills", value=job_details['soft skills'], height=100)
+                technical_skills = st.text_area("Technical Skills", value=job_details['technical_skills'], height=100)
+                soft_skills = st.text_area("Soft Skills", value=job_details['soft_skills'], height=100)
                 certifications = st.text_area("Certifications", value=job_details['certifications'], height=100)
                 
                 with st.container():
@@ -116,7 +116,7 @@ def display_job_details():
             # Show job details if not in update mode
             if job_details:
                 st.markdown("### **Job Details**")
-                st.markdown(f"**Job Name** - {job_details['position_name'].split('.')[0]}")
+                st.markdown(f"**Job Name** - {job_details['position_name']}")
                 st.write(f"**Job Description:** {job_details['description']}")
                 education = job_details.get('education', 'N/A').splitlines()
                 experience = job_details.get('experience', 'N/A').splitlines()
@@ -202,17 +202,20 @@ def handle_job_submission(uploaded_job, job_description_text):
         else:
             st.error("Please provide either a file or a description")
             return
+        if not job_description.strip():
+            st.error("Could not read any text from the job description.")
+            return
 
     job_data = {
-        "position_name": lf.format_name(gemini.format_gemini_job_title(job_description)),  
-        "description": gemini.format_gemini_description(job_description),
-        "short_description": gemini.format_gemini_short_description(job_description),
-        "education": gemini.format_gemini_education_requirements(job_description),  
-        "experience": gemini.format_gemini_experience_requirements(job_description),  
-        "responsibilities": gemini.format_gemini_responsibilities(job_description),  
-        "technical_skills": gemini.format_gemini_technical_skills(job_description),  
-        "soft_skills": gemini.format_gemini_soft_skills(job_description),  
-        "certifications": gemini.format_gemini_certifications(job_description),    
+        "position_name": lf.format_name(gemini.format_gemini_job_title(job_description) or "Untitled Position"),
+        "description": gemini.format_gemini_description(job_description) or "N/A",
+        "short_description": gemini.format_gemini_short_description(job_description) or "N/A",
+        "education": gemini.format_gemini_education_requirements(job_description) or "N/A",  
+        "experience": gemini.format_gemini_experience_requirements(job_description) or "N/A",  
+        "responsibilities": gemini.format_gemini_responsibilities(job_description) or "N/A",  
+        "technical_skills": gemini.format_gemini_technical_skills(job_description) or "N/A",  
+        "soft_skills": gemini.format_gemini_soft_skills(job_description) or "N/A",  
+        "certifications": gemini.format_gemini_certifications(job_description) or "N/A",    
         "created_date": datetime.now().strftime('%d-%m-%Y')
     }
 
