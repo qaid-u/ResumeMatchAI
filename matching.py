@@ -12,7 +12,12 @@ def display_matching_table():
         st.warning("No job titles available to select.")
         return
 
-    job_options = {job["position_name"]: job["id"] for job in jobs}
+    job_options = {}
+    for job in jobs:  # number repeated titles so every job stays selectable
+        label, n = job["position_name"], 2
+        while label in job_options:
+            label, n = f'{job["position_name"]} ({n})', n + 1
+        job_options[label] = job["id"]
     selected_job_title = st.selectbox("Select Job", job_options.keys())
     selected_job_id = job_options.get(selected_job_title)
     

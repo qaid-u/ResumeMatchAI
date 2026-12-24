@@ -24,20 +24,24 @@ def refresh_page():
     streamlit_js_eval(js_expressions="parent.window.location.reload()")
 
 # OCR function with retry mechanism for scanned PDFs
-def ocr_pdf(file, retries=3):
-    """Perform OCR on a PDF file to extract text with retries."""
+def ocr_pdf(file, page, retries=3):
+    """OCR one page (1-based) of a PDF path or uploaded file, with retries. Returns "" on failure."""
     try:
         import pytesseract
-        from pdf2image import convert_from_path
-        images = convert_from_path(file, 300)
+        from pdf2image import convert_from_bytes, convert_from_path
+        if hasattr(file, "getvalue"):  # uploaded file: pdf2image cannot take the object itself
+            images = convert_from_bytes(file.getvalue(), 300, first_page=page, last_page=page)
+        else:
+            images = convert_from_path(file, 300, first_page=page, last_page=page)
         text = ""
         for image in images:
             text += pytesseract.image_to_string(image)
         return text
     except Exception as e:
         if retries > 0:
-            return ocr_pdf(file, retries - 1)
-        return f"Error performing OCR: {str(e)}"
+            return ocr_pdf(file, page, retries - 1)
+        print(f"Error performing OCR: {e}")
+        return ""
 
 # Extract text from DOCX file
 def extract_text_from_docx(filepath):
@@ -51,7 +55,8 @@ def extract_text_from_docx(filepath):
                     text.append(cell.text)
         return "\n".join(text)
     except Exception as e:
-        return f"Error extracting text from DOCX: {str(e)}"
+        print(f"Error extracting text from DOCX: {e}")
+        return ""
 
 # Extract text from PDF with enhanced logging
 def extract_text_from_pdf(filepath):
@@ -64,34 +69,42 @@ def extract_text_from_pdf(filepath):
             if page_text:
                 text.append(page_text + "\n\n")
             else:
-                text.append(f"[OCR Page {i+1}]\n" + ocr_pdf(filepath))  # Fallback to OCR
+                ocr_text = ocr_pdf(filepath, i + 1)  # Fallback to OCR
+                if ocr_text:
+                    text.append(f"[OCR Page {i+1}]\n" + ocr_text)
     except Exception as e:
-        return f"Error extracting text from PDF: {str(e)}"
+        print(f"Error extracting text from PDF: {e}")
+        return ""
     return "\n".join(text)
 
 # Extract text from TXT file
 def extract_text_from_txt(filepath):
     """Extract text from a TXT file."""
     try:
+        if hasattr(filepath, 'getvalue'):  # uploaded file, not a path
+            return filepath.getvalue().decode('utf-8')
         with open(filepath, 'r', encoding='utf-8') as file:
             return file.read()
     except Exception as e:
-        return f"Error extracting text from TXT: {str(e)}"
+        print(f"Error extracting text from TXT: {e}")
+        return ""
 
 # Extract text from file, with exception handling for unsupported files
 def extract_text_from_file(uploaded_file):
-    """Extract text from an uploaded file (DOCX, PDF, or TXT)."""
+    """Extract text from an uploaded file (DOCX, PDF, or TXT). Returns "" if nothing can be read."""
     try:
-        if uploaded_file.name.endswith('.docx'):
+        name = uploaded_file.name.lower()
+        if name.endswith('.docx'):
             return extract_text_from_docx(uploaded_file)
-        elif uploaded_file.name.endswith('.pdf'):
+        elif name.endswith('.pdf'):
             return extract_text_from_pdf(uploaded_file)
-        elif uploaded_file.name.endswith('.txt'):
+        elif name.endswith('.txt'):
             return extract_text_from_txt(uploaded_file)
         else:
-            return "Unsupported file format."
+            return ""
     except Exception as e:
-        return f"Error extracting text: {str(e)}"
+        print(f"Error extracting text: {e}")
+        return ""
 
 # Clean text to remove extra formatting
 def clean_text(text):
@@ -132,7 +145,7 @@ def process_files(uploaded_files):
     results = []
     for uploaded_file in uploaded_files:
         extracted_text = extract_text_from_file(uploaded_file)
-        if extracted_text and "Error" not in extracted_text:
+        if extracted_text.strip():
             cleaned_text = clean_text(extracted_text)
             entities = extract_entities(cleaned_text)
             results.append({
@@ -143,7 +156,7 @@ def process_files(uploaded_files):
         else:
             results.append({
                 "file_name": uploaded_file.name,
-                "error": extracted_text  # Shows specific error for easier debugging
+                "error": "Could not extract text from this file."
             })
     return results
     
